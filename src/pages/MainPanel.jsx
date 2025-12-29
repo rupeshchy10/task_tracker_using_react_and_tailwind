@@ -11,23 +11,27 @@ const MainPanel = ({ searchText }) => {
 	const [showForm, setShowForm] = useState(false);
 	const [taskToEdit, setTaskToEdit] = useState(null);
 
+	const markMissedTasks = (tasksArray) => {
+		const now = new Date();
+		return tasksArray.map((task) => {
+			const taskDue = new Date(
+				`${task.dueDate}T${task.dueTime || "23:59"}`
+			);
+			if (task.status === "Pending" && taskDue < now) {
+				return { ...task, status: "Missed" };
+			}
+			return task;
+		});
+	};
+
+	// Fetch tasks from mockapi.io
 	const fetchTasks = async () => {
 		try {
 			setLoading(true);
 			const res = await fetch(API_URL);
 			const data = await res.json();
 
-			const today = new Date().toISOString().split("T")[0];
-			const updatedTasks = data.map((task) => {
-				if (
-					task.status === "Pending" &&
-					task.dueDate < today &&
-					task.dueTime < today
-				) {
-					return { ...task, status: "Missed" };
-				}
-				return task;
-			});
+			const updatedTasks = markMissedTasks(data);
 
 			setTasks(updatedTasks);
 		} catch (err) {
@@ -41,6 +45,15 @@ const MainPanel = ({ searchText }) => {
 		fetchTasks();
 	}, []);
 
+	// Auto-update "Missed" status every minute
+	useEffect(() => {
+		const interval = setInterval(() => {
+			setTasks((prevTasks) => markMissedTasks(prevTasks));
+		}, 20000); // 1 minute interval
+
+		return () => clearInterval(interval); // Cleanup on unmount
+	}, []);
+
 	const handleEditTask = (task) => {
 		setTaskToEdit(task);
 		setShowForm(true);
@@ -49,6 +62,7 @@ const MainPanel = ({ searchText }) => {
 	return (
 		<div className="border-2 gap-4 max-w-4xl mx-auto my-4 space-y-4">
 			<Banner tasks={tasks} loading={loading} />
+
 			<TaskList
 				tasks={tasks}
 				setTasks={setTasks}
@@ -62,21 +76,18 @@ const MainPanel = ({ searchText }) => {
 			{showForm && (
 				<TaskForm
 					taskToEdit={taskToEdit}
-					onTaskAdded={(newOrUpdatedTask) => {
+					onTaskAdded={(newOrUpdatedTask) =>
 						setTasks((prevTasks) => {
-							if (taskToEdit) {
-								// Edit: replace the updated task
-								return prevTasks.map((t) =>
-									t.id === taskToEdit.id
-										? newOrUpdatedTask
-										: t
-								);
-							} else {
-								// Add: append new task
-								return [...prevTasks, newOrUpdatedTask];
-							}
-						});
-					}}
+							const updated = taskToEdit
+								? prevTasks.map((t) =>
+										t.id === taskToEdit.id
+											? newOrUpdatedTask
+											: t
+								  )
+								: [...prevTasks, newOrUpdatedTask];
+							return markMissedTasks(updated);
+						})
+					}
 					onClose={() => {
 						setShowForm(false);
 						setTaskToEdit(null);

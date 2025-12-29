@@ -31,7 +31,7 @@ const TaskForm = ({ onTaskAdded, onClose, taskToEdit }) => {
 			description,
 			dueDate: dueDate,
 			dueTime: dueTime,
-			status: taskToEdit?.status || "Pending",
+			status: "Pending",
 			createdAt: taskToEdit?.createdAt || new Date().toISOString(),
 		};
 
